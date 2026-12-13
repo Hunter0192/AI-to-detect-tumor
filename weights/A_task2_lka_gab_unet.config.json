@@ -1,0 +1,28 @@
+{
+  "setting": "PSO_2",
+  "hp": {
+    "learning_rate": 0.00260438278427421,
+    "weight_decay": 2.445787253542755e-06,
+    "beta_1": 0.8656129603060094,
+    "final_lr_fraction": 0.061411535503016354,
+    "width_multiplier": 0.9990151752903591,
+    "lka_from_level": 2,
+    "gab_dilation_set": 0,
+    "deep_sup_weight_scale": 0.9935007038394588,
+    "bce_weight": 0.9,
+    "dropout": 0.15564267637172885,
+    "intensity_aug": 0.0
+  },
+  "widths": [
+    16,
+    32,
+    64,
+    96,
+    128
+  ],
+  "params": 591109,
+  "epochs": 60,
+  "batch_size": 16,
+  "train_seed": 42,
+  "size": 256
+}

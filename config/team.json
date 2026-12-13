@@ -1,0 +1,8 @@
+{
+  "members": [
+    {"slot": "A", "name": "Aries",  "dataset": "BRISC 2025", "modality": "Brain MRI"},
+    {"slot": "B", "name": "Jamal",  "dataset": "ISIC 2018",  "modality": "Skin photos"},
+    {"slot": "C", "name": "Ahmed",  "dataset": "FIVES",      "modality": "Eye blood vessels"},
+    {"slot": "D", "name": "Taisei", "dataset": "Figshare",   "modality": "Brain MRI"}
+  ]
+}
