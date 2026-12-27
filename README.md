@@ -1,31 +1,33 @@
-# MVI Task 3 GUI · v0.12 — Boundary overlay
+# MVI Task 3 GUI · v0.13 — Dice + IoU
 
-**Stage 2 · results — Jamal (B)** · builds on [v0.11](../v0.11)
+**Stage 2 · results — Jamal (B)** · builds on [v0.12](../v0.12)
 
 ## What it adds
-- The Prediction panel becomes "Prediction + boundaries": the original image with the ground-truth outline (blue #5AA9F0, solid) and prediction outline (orange #F5A23C, dashed), plus a light fill.
-- Lines are drawn at display resolution, so they stay 2 px thick at any image size.
-- Legend strip under the panels (colour + line style + text, never colour alone).
+- `core/metrics.py`: Dice and IoU with the same definitions as the Task 2 report code.
+- Metric cards under the panels; values update after Run, and when a mask is opened after Run.
+- Note line: "Load a ground-truth mask to see the metrics." / "Run segmentation to see the metrics."
+- `tests/test_metrics.py`.
 
 ## How to use it
-- Load a model, open an image and its mask, Run.
+- Open an image and its mask, Run.
 
 ## Done when
-Ground-truth outline (blue, solid) and prediction outline (orange, dashed) are drawn over the original image.
+Both numbers appear after Run.
 
 ## Known issues / not yet
-- Opening a non-image file (e.g. .txt) only prints a traceback in the console; the clear message comes in v0.23.
-- If the mask size differs from the image, the ground-truth outline is not drawn.
+- Metrics are computed at the original image size; the Task 2 report used 256×256, so numbers can differ slightly.
 
-## Files changed since v0.11
-- changed: `core/overlay.py`
+## Files changed since v0.12
+- added: `core/metrics.py`
+- added: `gui/metrics_panel.py`
+- added: `tests/test_metrics.py`
 - changed: `gui/main_window.py`
 
 ## Run
 From this folder (uses the shared virtual environment in `task3_gui\.venv`):
 
 ```powershell
-cd "D:\MVI Project\task3_gui\v0.12"
+cd "D:\MVI Project\task3_gui\v0.13"
 ..\.venv\Scripts\python app.py
 ```
 

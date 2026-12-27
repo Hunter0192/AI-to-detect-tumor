@@ -1,4 +1,4 @@
-"""Main window (slot A): approved layout, wired to the registry and overlay.
+"""Main window (slot A): approved layout, wired to the registry, metrics and overlay.
 
 All app state lives on App; widgets are rebuilt from that state when the layout direction
 changes. Every widget is placed through one setting, self.direction ("ltr" or "rtl"), so the
@@ -17,10 +17,12 @@ from tkinter import filedialog, messagebox
 import customtkinter as ctk
 import numpy as np
 
+from core import metrics as M
 from core import overlay
 from core.imageio import IMAGE_TYPES, load_image, load_mask
 from core.registry import Registry
 from gui import theme
+from gui.metrics_panel import MetricsRow
 from gui.panels import ImagePanel
 from gui.widgets import Chip, WrapLabel, elide_middle
 from models.base import check_output
@@ -46,6 +48,7 @@ class App(ctk.CTk):
         self.image = self.image_name = None
         self.mask = self.mask_name = None
         self.pred = None
+        self.metrics = None
         self.clicks = []
         self.elapsed = None
         self.busy = self._loading = False
@@ -221,6 +224,8 @@ class App(ctk.CTk):
             ctk.CTkLabel(row, text=leg, font=f["small"], text_color=theme.TEXT, width=190,
                          anchor=self.anchor).pack(side=self.A, padx=6)
 
+        self.metrics_row = MetricsRow(c, self)
+        self.metrics_row.grid(row=2, column=0, sticky="ew", padx=4)
         return c
 
     def _build_statusbar(self):
@@ -237,6 +242,7 @@ class App(ctk.CTk):
     def refresh_all(self):
         self.refresh_sidebar()
         self.refresh_panels()
+        self.refresh_metrics()
         self.refresh_status()
 
     def refresh_sidebar(self):
@@ -282,6 +288,9 @@ class App(ctk.CTk):
         for p in self.panels.values():
             p.refresh()
 
+    def refresh_metrics(self):
+        self.metrics_row.update_values()
+
     def refresh_status(self):
         text, kind = self.status
         self.status_label.configure(text=text, text_color=theme.TEXT if kind != "success" else theme.SUCCESS)
@@ -292,9 +301,24 @@ class App(ctk.CTk):
         if self.ui is not None:
             self.refresh_status()
 
-    # ================================================================ mask state
+    # ================================================================ metrics state
     def mask_matches(self) -> bool:
         return self.mask is not None and self.image is not None and self.mask.shape[:2] == self.image.shape[:2]
+
+    def metrics_note(self) -> str:
+        if self.mask is None:
+            return "Load a ground-truth mask to see the metrics."
+        if self.image is not None and not self.mask_matches():
+            return (f"The mask size ({self.mask.shape[1]}×{self.mask.shape[0]}) is different from the image size "
+                    f"({self.image.shape[1]}×{self.image.shape[0]}). Metrics need the same size.")
+        if self.pred is None:
+            return "Run segmentation to see the metrics."
+        return ""
+
+    def recompute_metrics(self):
+        self.metrics = None
+        if self.pred is not None and self.mask_matches():
+            self.metrics = M.compute_all(self.mask, self.pred)
 
     # ================================================================ panel rendering
     def _view_for(self, arr, w, h):
@@ -358,7 +382,7 @@ class App(ctk.CTk):
         def done(model):
             self._loading = False
             self.model, self.model_entry, self.device = model, e, model.device
-            self.pred, self.elapsed, self.clicks = None, None, []
+            self.pred, self.metrics, self.elapsed, self.clicks = None, None, None, []
             self._stop_busy()
             self.set_status(f"Model loaded: {self.registry.display_name(e)}", "success")
             self.refresh_all()
@@ -389,7 +413,7 @@ class App(ctk.CTk):
         img = load_image(path)
         self.image, self.image_name = img, os.path.basename(path)
         self.mask = self.mask_name = None          # a mask belongs to one image
-        self.pred, self.elapsed, self.clicks = None, None, []
+        self.pred, self.metrics, self.elapsed, self.clicks = None, None, None, []
         self.set_status(f"Image opened: {self.image_name}")
         self.refresh_all()
         if self.model is not None and self.model.needs_clicks:
@@ -403,13 +427,14 @@ class App(ctk.CTk):
             return
         m = load_mask(path)
         self.mask, self.mask_name = m, os.path.basename(path)
+        self.recompute_metrics()
         self.set_status(f"Ground-truth mask opened: {self.mask_name}")
         self.refresh_all()
         if self.image is not None and not self.mask_matches():
             self.warn("Mask size does not match",
                       f"The mask size ({m.shape[1]}×{m.shape[0]}) is different from the image size "
-                      f"({self.image.shape[1]}×{self.image.shape[0]}). The mask is shown, but the "
-                      f"ground-truth outline is turned off.")
+                      f"({self.image.shape[1]}×{self.image.shape[0]}). The mask is shown, but metrics and the "
+                      f"ground-truth outline are turned off.")
 
     def on_image_click(self, x, y):
         if self.image is None or self.model is None or not self.model.needs_clicks or self.busy:
@@ -444,16 +469,18 @@ class App(ctk.CTk):
         if self.model.needs_clicks and not self.clicks:
             return self.warn("No points clicked", "This model is semi-automatic. Click at least once on the tumour "
                                                   "in the Original image, then run segmentation.")
-        image, clicks, model = self.image.copy(), list(self.clicks), self.model
+        image, clicks, model, mask = self.image.copy(), list(self.clicks), self.model, self.mask
         self._start_busy()
 
         def work():
             t0 = time.perf_counter()
             pred = check_output(model.predict(image, clicks), image)
-            return pred, time.perf_counter() - t0
+            elapsed = time.perf_counter() - t0
+            met = M.compute_all(mask, pred) if (mask is not None and mask.shape == pred.shape) else None
+            return pred, elapsed, met
 
         def done(res):
-            self.pred, self.elapsed = res
+            self.pred, self.elapsed, self.metrics = res
             self._stop_busy()
             self.set_status(f"Prediction finished in {self.elapsed:.2f} s", "success")
             self.refresh_all()
