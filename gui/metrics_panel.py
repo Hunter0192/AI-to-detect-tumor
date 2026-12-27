@@ -1,11 +1,11 @@
-"""Metric cards (slot B): Dice and IoU."""
+"""Metric cards (slot B): Dice, IoU, Pixel accuracy, HD95 (pixels), each with an (i) tooltip."""
 import customtkinter as ctk
 
 from gui import theme
 from gui.widgets import WrapLabel
 
-METRICS = ("dice", "iou")
-NAMES = {"dice": "Dice", "iou": "IoU"}
+METRICS = ("dice", "iou", "pixel_acc", "hd95")
+NAMES = {"dice": "Dice", "iou": "IoU", "pixel_acc": "Pixel accuracy", "hd95": "HD95"}
 
 
 class MetricCard(ctk.CTkFrame):
@@ -21,6 +21,9 @@ class MetricCard(ctk.CTkFrame):
         row.pack(fill="x", padx=10, pady=(0, 8))
         self.value = ctk.CTkLabel(row, text="N/A", font=f["metric"], text_color=theme.TEXT)
         self.value.pack(side=side_a)
+        self.unit = ctk.CTkLabel(row, text="pixels" if key == "hd95" else "", font=f["small"],
+                                 text_color=theme.TEXT_2)
+        self.unit.pack(side=side_a, padx=6, pady=(10, 0))
 
     def raw_value(self):
         m = self.app.metrics
@@ -31,7 +34,7 @@ class MetricCard(ctk.CTkFrame):
         if v is None:
             self.value.configure(text="N/A", text_color=theme.TEXT_2)
         else:
-            self.value.configure(text=f"{v:.3f}", text_color=theme.TEXT)
+            self.value.configure(text=f"{v:.2f}" if self.key == "hd95" else f"{v:.3f}", text_color=theme.TEXT)
 
 
 class MetricsRow(ctk.CTkFrame):

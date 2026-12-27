@@ -1,33 +1,30 @@
-# MVI Task 3 GUI · v0.13 — Dice + IoU
+# MVI Task 3 GUI · v0.14 — Pixel accuracy + HD95
 
-**Stage 2 · results — Jamal (B)** · builds on [v0.12](../v0.12)
+**Stage 2 · results — Jamal (B)** · builds on [v0.13](../v0.13)
 
 ## What it adds
-- `core/metrics.py`: Dice and IoU with the same definitions as the Task 2 report code.
-- Metric cards under the panels; values update after Run, and when a mask is opened after Run.
-- Note line: "Load a ground-truth mask to see the metrics." / "Run segmentation to see the metrics."
-- `tests/test_metrics.py`.
+- Pixel accuracy and HD95 (95th percentile symmetric surface distance, in pixels, needs scipy).
+- HD95 is labelled "pixels"; N/A is shown when a mask is missing or empty (HD95 is undefined then).
 
 ## How to use it
-- Open an image and its mask, Run.
+- Same as v0.13; try an empty mask to see HD95 = N/A.
 
 ## Done when
-Both numbers appear after Run.
+All four numbers show; HD95 is labelled in px; N/A shows when a mask is empty or missing.
 
 ## Known issues / not yet
-- Metrics are computed at the original image size; the Task 2 report used 256×256, so numbers can differ slightly.
+- None known.
 
-## Files changed since v0.12
-- added: `core/metrics.py`
-- added: `gui/metrics_panel.py`
-- added: `tests/test_metrics.py`
-- changed: `gui/main_window.py`
+## Files changed since v0.13
+- changed: `core/metrics.py`
+- changed: `gui/metrics_panel.py`
+- changed: `tests/test_metrics.py`
 
 ## Run
 From this folder (uses the shared virtual environment in `task3_gui\.venv`):
 
 ```powershell
-cd "D:\MVI Project\task3_gui\v0.13"
+cd "D:\MVI Project\task3_gui\v0.14"
 ..\.venv\Scripts\python app.py
 ```
 
