@@ -1,9 +1,14 @@
-"""Drawing for the image panels: fitting an image into a panel, click markers."""
+"""Drawing for the image panels (slot B): view cropping/zoom, boundary overlay, click markers.
+
+Ground truth = blue #5AA9F0 solid line; prediction = orange #F5A23C dashed line.
+Lines are drawn at display resolution so they stay 2 px thick at any image size or zoom."""
 from dataclasses import dataclass
 
 import cv2
 import numpy as np
 
+GT_RGB = (0x5A, 0xA9, 0xF0)
+PRED_RGB = (0xF5, 0xA2, 0x3C)
 CLICK_RGB = (0xFF, 0x4F, 0xD8)
 
 
@@ -46,6 +51,46 @@ def render(img: np.ndarray, view: View, can_w: int, can_h: int, interp_nearest: 
     if ex > max(px0, 0) and ey > max(py0, 0):
         out[max(py0, 0):ey, max(px0, 0):ex] = disp[sy0:sy0 + ey - max(py0, 0), sx0:sx0 + ex - max(px0, 0)]
     return out
+
+
+def _contours(mask_disp: np.ndarray):
+    cs, _ = cv2.findContours((mask_disp > 0).astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    return cs
+
+
+def draw_dashed(canvas: np.ndarray, contours, color, thickness=2, dash=8, gap=6) -> None:
+    period = dash + gap
+    for c in contours:
+        pts = c[:, 0, :]
+        if len(pts) < 2:
+            continue
+        pts = np.vstack([pts, pts[:1]])
+        run = 0.0
+        for a, b in zip(pts[:-1], pts[1:]):
+            seg = float(np.hypot(*(b - a)))
+            if run % period < dash:
+                cv2.line(canvas, tuple(int(v) for v in a), tuple(int(v) for v in b), color, thickness, cv2.LINE_AA)
+            run += seg
+
+
+def boundary_overlay(base: np.ndarray, gt_disp=None, pred_disp=None, opacity: float = 1.0,
+                     fill: bool = True) -> np.ndarray:
+    """base: canvas-sized RGB. gt_disp / pred_disp: canvas-sized masks or None.
+    opacity 0..1 controls lines and a light fill of each region."""
+    out = base.astype(np.float32)
+    layer = base.copy()
+    if fill:
+        for m, col in ((gt_disp, GT_RGB), (pred_disp, PRED_RGB)):
+            if m is not None:
+                region = m > 0
+                out[region] = out[region] * (1 - 0.18 * opacity) + np.array(col, np.float32) * 0.18 * opacity
+    if gt_disp is not None:
+        cv2.drawContours(layer, _contours(gt_disp), -1, GT_RGB, 2, cv2.LINE_AA)
+    if pred_disp is not None:
+        draw_dashed(layer, _contours(pred_disp), PRED_RGB, 2)
+    drawn = np.any(layer != base, axis=2)
+    out[drawn] = out[drawn] * (1 - opacity) + layer[drawn].astype(np.float32) * opacity
+    return np.clip(out, 0, 255).astype(np.uint8)
 
 
 def draw_clicks(canvas: np.ndarray, clicks, view: View) -> np.ndarray:

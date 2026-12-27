@@ -196,7 +196,7 @@ class App(ctk.CTk):
         panels.grid(row=0, column=0, sticky="nsew")
         panels.grid_rowconfigure(0, weight=1)
         specs = [("original", "Original", self._render_original), ("ground_truth", "Ground truth", self._render_gt),
-                 ("prediction", "Prediction", self._render_pred)]
+                 ("prediction", "Prediction + boundaries", self._render_pred)]
         self.panels = {}
         for i, (key, title, fn) in enumerate(specs):
             col = 2 - i if rtl else i
@@ -206,6 +206,20 @@ class App(ctk.CTk):
                            on_right=self.on_image_undo if key == "original" else None)
             p.grid(row=0, column=col, sticky="nsew", padx=4)
             self.panels[key] = p
+
+        # control strip: legend (colour + line style + text, never colour alone)
+        strip = ctk.CTkFrame(c, fg_color=theme.PANEL, corner_radius=8)
+        strip.grid(row=1, column=0, sticky="ew", padx=4, pady=(8, 8))
+        for r, (color, dashed, leg) in enumerate((
+                (theme.GT, False, "Ground truth (solid line)"),
+                (theme.PRED, True, "Prediction (dashed line)"))):
+            row = ctk.CTkFrame(strip, fg_color="transparent")
+            row.pack(fill="x", padx=12, pady=(8 if r == 0 else 2, 2 if r == 0 else 8))
+            sample = tk.Canvas(row, width=36, height=14, bg=theme.PANEL, highlightthickness=0)
+            sample.create_line(2, 7, 34, 7, fill=color, width=3, dash=(6, 4) if dashed else None)
+            sample.pack(side=self.A)
+            ctk.CTkLabel(row, text=leg, font=f["small"], text_color=theme.TEXT, width=190,
+                         anchor=self.anchor).pack(side=self.A, padx=6)
 
         return c
 
@@ -306,11 +320,14 @@ class App(ctk.CTk):
         return np.dstack([m] * 3), v, ""
 
     def _render_pred(self, w, h):
-        if self.pred is None:
+        if self.image is None:
             return None, None, "Run segmentation to see the result"
-        v = self._view_for(self.pred, w, h)
-        m = overlay.render(self.pred * 255, v, w, h, interp_nearest=True)
-        return np.dstack([m] * 3), v, ""
+        v = self._view_for(self.image, w, h)
+        rgb = overlay.render(self.image, v, w, h)
+        gt = overlay.render(self.mask * 255, v, w, h, True) if self.mask_matches() else None
+        pr = overlay.render(self.pred * 255, v, w, h, True) if self.pred is not None else None
+        rgb = overlay.boundary_overlay(rgb, gt, pr)
+        return rgb, v, "" if self.pred is not None else "Run segmentation to see the result"
 
     # ================================================================ events: top bar
     def _on_direction(self):
@@ -391,8 +408,8 @@ class App(ctk.CTk):
         if self.image is not None and not self.mask_matches():
             self.warn("Mask size does not match",
                       f"The mask size ({m.shape[1]}×{m.shape[0]}) is different from the image size "
-                      f"({self.image.shape[1]}×{self.image.shape[0]}). It cannot be compared "
-                      f"with the prediction.")
+                      f"({self.image.shape[1]}×{self.image.shape[0]}). The mask is shown, but the "
+                      f"ground-truth outline is turned off.")
 
     def on_image_click(self, x, y):
         if self.image is None or self.model is None or not self.model.needs_clicks or self.busy:

@@ -1,42 +1,31 @@
-# MVI Task 3 GUI · v0.11 — First real PyTorch model
+# MVI Task 3 GUI · v0.12 — Boundary overlay
 
-**Stage 1 · the shell — Aries (A)** · builds on [v0.10](../v0.10)
+**Stage 2 · results — Jamal (B)** · builds on [v0.11](../v0.11)
 
 ## What it adds
-- Taisei's Task 2 combined + GlobalContext U-Net (Figshare, PyTorch): `models/member_d_task2.py` rebuilds the network with the training script (`models/member_d_task2_net.py`, unchanged copy of `model_def.py`) from the checkpoint's config, loads `model_state` with `map_location="cpu"` and `weights_only=True`, `eval()`, predicts in `torch.no_grad()`. Same preprocessing as the member's `infer.py` (256×256, MRI + CLAHE channels, flip TTA, threshold 0.5).
-- Generic PyTorch wrapper `models/torch_generic.py` (TorchScript or state_dict + builder) for other members.
-- `requirements-torch.txt` (torch 2.7.1; CPU build: `--index-url https://download.pytorch.org/whl/cpu`).
+- The Prediction panel becomes "Prediction + boundaries": the original image with the ground-truth outline (blue #5AA9F0, solid) and prediction outline (orange #F5A23C, dashed), plus a light fill.
+- Lines are drawn at display resolution, so they stay 2 px thick at any image size.
+- Legend strip under the panels (colour + line style + text, never colour alone).
 
 ## How to use it
-- Install torch once, then switch between the PyTorch and TensorFlow models in the dropdown, loading and running each.
+- Load a model, open an image and its mask, Run.
 
 ## Done when
-The PyTorch model runs from the dropdown; switching between the PyTorch and TensorFlow models several times works without errors or freezing.
-
-## Notes
-- Checked: on the member's sample image the GUI mask is identical to the member's own infer.py output (Dice 0.884 against the ground truth).
+Ground-truth outline (blue, solid) and prediction outline (orange, dashed) are drawn over the original image.
 
 ## Known issues / not yet
-- The weights file is the training checkpoint `best.pt` (it also holds the optimizer state, so it is ~11 MB).
-- Loading takes ~6 s on CPU (torch import + warm-up).
+- Opening a non-image file (e.g. .txt) only prints a traceback in the console; the clear message comes in v0.23.
+- If the mask size differs from the image, the ground-truth outline is not drawn.
 
-## Files changed since v0.10
-- added: `models/member_d_task2.py`
-- added: `models/member_d_task2_net.py`
-- added: `models/torch_generic.py`
-- added: `requirements-torch.txt`
-- added: `weights/D_task2_globalcontext.pt`
-- changed: `config/models.json`
-- changed: `core/registry.py`
-- changed: `requirements.txt`
-- changed: `tests/test_io_and_models.py`
-- changed: `tests/test_registry.py`
+## Files changed since v0.11
+- changed: `core/overlay.py`
+- changed: `gui/main_window.py`
 
 ## Run
 From this folder (uses the shared virtual environment in `task3_gui\.venv`):
 
 ```powershell
-cd "D:\MVI Project\task3_gui\v0.11"
+cd "D:\MVI Project\task3_gui\v0.12"
 ..\.venv\Scripts\python app.py
 ```
 
