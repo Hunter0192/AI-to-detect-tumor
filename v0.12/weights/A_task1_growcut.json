@@ -1,4 +1,0 @@
-{
-  "_comment": "Task 1 GrowCut settings (classical image processing, no learned weights). All other parameters are the defaults in models/brisc_growcut.py (same code as the Task 1 report).",
-  "size": 512
-}

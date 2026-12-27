@@ -1,4 +1,0 @@
-# TensorFlow models (Keras 3 .keras / .weights.h5). Native Windows runs TensorFlow on CPU only.
-# Use the same major Keras version that saved the model.
--r requirements.txt
-tensorflow==2.20.0

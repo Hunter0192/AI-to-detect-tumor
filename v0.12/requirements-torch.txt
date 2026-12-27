@@ -1,3 +1,0 @@
-# PyTorch models (TorchScript preferred). For CUDA builds, follow https://pytorch.org/get-started/locally/
--r requirements.txt
-torch==2.7.1
