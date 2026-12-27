@@ -52,6 +52,7 @@ class App(ctk.CTk):
         self.clicks = []
         self.elapsed = None
         self.busy = self._loading = False
+        self.opacity, self.show_gt, self.show_pred = 0.85, True, True
         self.status = ("Ready. Choose a model and click Load model.", "info")
         self.device = None
 
@@ -210,12 +211,14 @@ class App(ctk.CTk):
             p.grid(row=0, column=col, sticky="nsew", padx=4)
             self.panels[key] = p
 
-        # control strip: legend (colour + line style + text, never colour alone)
+        # control strip: legend paired with its switch; opacity
         strip = ctk.CTkFrame(c, fg_color=theme.PANEL, corner_radius=8)
         strip.grid(row=1, column=0, sticky="ew", padx=4, pady=(8, 8))
-        for r, (color, dashed, leg) in enumerate((
-                (theme.GT, False, "Ground truth (solid line)"),
-                (theme.PRED, True, "Prediction (dashed line)"))):
+        self.gt_var = tk.BooleanVar(value=self.show_gt)
+        self.pred_var = tk.BooleanVar(value=self.show_pred)
+        for r, (color, dashed, leg, sw_text, var, cmd) in enumerate((
+                (theme.GT, False, "Ground truth (solid line)", "Show ground truth", self.gt_var, self._on_show_gt),
+                (theme.PRED, True, "Prediction (dashed line)", "Show prediction", self.pred_var, self._on_show_pred))):
             row = ctk.CTkFrame(strip, fg_color="transparent")
             row.pack(fill="x", padx=12, pady=(8 if r == 0 else 2, 2 if r == 0 else 8))
             sample = tk.Canvas(row, width=36, height=14, bg=theme.PANEL, highlightthickness=0)
@@ -223,6 +226,19 @@ class App(ctk.CTk):
             sample.pack(side=self.A)
             ctk.CTkLabel(row, text=leg, font=f["small"], text_color=theme.TEXT, width=190,
                          anchor=self.anchor).pack(side=self.A, padx=6)
+            ctk.CTkSwitch(row, text=sw_text, variable=var, command=cmd, font=f["small"],
+                          progress_color=color, text_color=theme.TEXT).pack(side=self.A, padx=10)
+            right = ctk.CTkFrame(row, fg_color="transparent")
+            right.pack(side=self.B)
+            if r == 0:
+                self.opacity_value = ctk.CTkLabel(right, text="", font=f["small"], text_color=theme.TEXT, width=44)
+                self.opacity_slider = ctk.CTkSlider(right, from_=0, to=100, number_of_steps=20, width=150,
+                                                    command=self._on_opacity, progress_color=theme.BUTTON,
+                                                    button_color=theme.TEXT, button_hover_color=theme.TEXT_2)
+                self.opacity_slider.set(round(self.opacity * 100))
+                for w in (ctk.CTkLabel(right, text="Overlay opacity", font=f["small"], text_color=theme.TEXT),
+                          self.opacity_slider, self.opacity_value):
+                    w.pack(side=self.A, padx=4)
 
         self.metrics_row = MetricsRow(c, self)
         self.metrics_row.grid(row=2, column=0, sticky="ew", padx=4)
@@ -244,6 +260,7 @@ class App(ctk.CTk):
         self.refresh_panels()
         self.refresh_metrics()
         self.refresh_status()
+        self.opacity_value.configure(text=f"{round(self.opacity * 100)}%")
 
     def refresh_sidebar(self):
         for w in self.chips.winfo_children():
@@ -348,9 +365,9 @@ class App(ctk.CTk):
             return None, None, "Run segmentation to see the result"
         v = self._view_for(self.image, w, h)
         rgb = overlay.render(self.image, v, w, h)
-        gt = overlay.render(self.mask * 255, v, w, h, True) if self.mask_matches() else None
-        pr = overlay.render(self.pred * 255, v, w, h, True) if self.pred is not None else None
-        rgb = overlay.boundary_overlay(rgb, gt, pr)
+        gt = overlay.render(self.mask * 255, v, w, h, True) if (self.show_gt and self.mask_matches()) else None
+        pr = overlay.render(self.pred * 255, v, w, h, True) if (self.show_pred and self.pred is not None) else None
+        rgb = overlay.boundary_overlay(rgb, gt, pr, self.opacity)
         return rgb, v, "" if self.pred is not None else "Run segmentation to see the result"
 
     # ================================================================ events: top bar
@@ -489,6 +506,20 @@ class App(ctk.CTk):
             self._stop_busy()
             self.show_exception(err)
         self.run_in_thread(work, done, fail)
+
+    # ================================================================ events: view
+    def _on_opacity(self, v):
+        self.opacity = float(v) / 100
+        self.opacity_value.configure(text=f"{round(float(v))}%")
+        self.panels["prediction"].refresh()
+
+    def _on_show_gt(self):
+        self.show_gt = self.gt_var.get()
+        self.panels["prediction"].refresh()
+
+    def _on_show_pred(self):
+        self.show_pred = self.pred_var.get()
+        self.panels["prediction"].refresh()
 
     # ================================================================ threading + errors
     def _start_busy(self):

@@ -1,30 +1,28 @@
-# MVI Task 3 GUI · v0.14 — Pixel accuracy + HD95
+# MVI Task 3 GUI · v0.15 — Opacity slider + contour switches
 
-**Stage 2 · results — Jamal (B)** · builds on [v0.13](../v0.13)
+**Stage 2 · results — Jamal (B)** · builds on [v0.14](../v0.14)
 
 ## What it adds
-- Pixel accuracy and HD95 (95th percentile symmetric surface distance, in pixels, needs scipy).
-- HD95 is labelled "pixels"; N/A is shown when a mask is missing or empty (HD95 is undefined then).
+- Overlay opacity slider (0–100 %, default 85 %) fades the outlines and fill.
+- "Show ground truth" and "Show prediction" switches next to their legend entries.
 
 ## How to use it
-- Same as v0.13; try an empty mask to see HD95 = N/A.
+- After Run, drag the slider and toggle the switches.
 
 ## Done when
-All four numbers show; HD95 is labelled in px; N/A shows when a mask is empty or missing.
+The slider fades the overlay; each outline can be hidden separately.
 
 ## Known issues / not yet
 - None known.
 
-## Files changed since v0.13
-- changed: `core/metrics.py`
-- changed: `gui/metrics_panel.py`
-- changed: `tests/test_metrics.py`
+## Files changed since v0.14
+- changed: `gui/main_window.py`
 
 ## Run
 From this folder (uses the shared virtual environment in `task3_gui\.venv`):
 
 ```powershell
-cd "D:\MVI Project\task3_gui\v0.14"
+cd "D:\MVI Project\task3_gui\v0.15"
 ..\.venv\Scripts\python app.py
 ```
 
