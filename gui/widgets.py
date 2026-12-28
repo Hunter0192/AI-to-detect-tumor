@@ -1,4 +1,4 @@
-"""Small reusable widgets: right-to-left-safe wrapping labels, chips."""
+"""Small reusable widgets: right-to-left-safe wrapping labels, chips, tooltip popups."""
 import customtkinter as ctk
 
 from gui import theme
@@ -72,3 +72,39 @@ class Chip(ctk.CTkLabel):
         super().__init__(master, text=text, font=font, fg_color=fg, corner_radius=10,
                          text_color=theme.TEXT, height=22, padx=8, **kw)
 
+
+class Tooltip:
+    """Popup with plain-language text next to a widget. toggle() pins/unpins it."""
+
+    def __init__(self, anchor_widget, get_text, font, rtl_getter):
+        self.w, self.get_text, self.font, self.rtl = anchor_widget, get_text, font, rtl_getter
+        self.top = None
+
+    def show(self):
+        self.hide()
+        top = ctk.CTkToplevel(self.w)
+        top.overrideredirect(True)
+        top.attributes("-topmost", True)
+        frame = ctk.CTkFrame(top, fg_color=theme.PANEL_2, border_color=theme.GT, border_width=1, corner_radius=6)
+        frame.pack(fill="both", expand=True)
+        lbl = WrapLabel(frame, text=self.get_text(), wrap=300, rtl=self.rtl(), font=self.font, text_color=theme.TEXT)
+        lbl.pack(padx=12, pady=10)
+        top.update_idletasks()
+        x = self.w.winfo_rootx() - (top.winfo_reqwidth() - self.w.winfo_width() if self.rtl() else 0)
+        y = self.w.winfo_rooty() - top.winfo_reqheight() - 6
+        if y < 0:
+            y = self.w.winfo_rooty() + self.w.winfo_height() + 6
+        top.geometry(f"+{max(0, x)}+{y}")
+        top.bind("<Button-1>", lambda e: self.hide())
+        self.top = top
+
+    def hide(self):
+        if self.top is not None:
+            try:
+                self.top.destroy()
+            except Exception:
+                pass
+            self.top = None
+
+    def toggle(self):
+        self.hide() if self.top is not None else self.show()
