@@ -1,29 +1,29 @@
-# MVI Task 3 GUI · v0.16 — Metric tooltips
+# MVI Task 3 GUI · v0.17 — Zoom
 
-**Stage 2 · results — Jamal (B)** · builds on [v0.15](../v0.15)
+**Stage 2 · results — Jamal (B)** · builds on [v0.16](../v0.16)
 
 ## What it adds
-- An (i) button on every metric card. Hover shows a plain-language explanation using the current value, e.g. "Dice 0.87 ≈ 87% overlap between the prediction and the ground truth."; click pins it.
-- Before Run the tooltip explains why the value is N/A.
+- Zoom − / + buttons (50 % … 400 %) and the mouse wheel zoom all three panels together, centred.
+- Click mapping uses the same view, so Task 1 clicks still land on the right pixel when zoomed.
 
 ## How to use it
-- Hover the (i) next to each metric.
+- Zoom in, then click the tumour with GrowCut: the markers stay on the clicked pixel.
 
 ## Done when
-Hovering the (i) icon shows a plain explanation.
++/− buttons zoom the image panels, and Task 1 clicks still land on the right pixels when zoomed.
 
 ## Known issues / not yet
-- None known.
+- Zoom keeps the image centred; there is no panning.
 
-## Files changed since v0.15
-- changed: `gui/metrics_panel.py`
-- changed: `gui/widgets.py`
+## Files changed since v0.16
+- changed: `gui/main_window.py`
+- changed: `gui/panels.py`
 
 ## Run
 From this folder (uses the shared virtual environment in `task3_gui\.venv`):
 
 ```powershell
-cd "D:\MVI Project\task3_gui\v0.16"
+cd "D:\MVI Project\task3_gui\v0.17"
 ..\.venv\Scripts\python app.py
 ```
 

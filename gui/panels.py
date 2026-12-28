@@ -12,10 +12,10 @@ from gui import theme
 class ImagePanel(ctk.CTkFrame):
     """render_fn(width, height) -> (rgb array or None, View or None, hint text or "")."""
 
-    def __init__(self, master, title, render_fn, fonts, rtl=False, on_left=None, on_right=None):
+    def __init__(self, master, title, render_fn, fonts, rtl=False, on_left=None, on_right=None, on_wheel=None):
         super().__init__(master, fg_color=theme.PANEL, corner_radius=8)
         self.render_fn, self.view = render_fn, None
-        self.on_left, self.on_right = on_left, on_right
+        self.on_left, self.on_right, self.on_wheel = on_left, on_right, on_wheel
         self.fonts = fonts
         self.title = ctk.CTkLabel(self, text=title, font=fonts["section"], text_color=theme.TEXT,
                                   anchor="e" if rtl else "w")
@@ -26,6 +26,7 @@ class ImagePanel(ctk.CTkFrame):
         self.canvas.bind("<Configure>", self._on_resize)
         self.canvas.bind("<Button-1>", lambda e: self._click(e, self.on_left))
         self.canvas.bind("<Button-3>", lambda e: self._click(e, self.on_right))
+        self.canvas.bind("<MouseWheel>", lambda e: self.on_wheel and self.on_wheel(1 if e.delta > 0 else -1))
 
     def set_cursor(self, cursor: str):
         self.canvas.configure(cursor=cursor)

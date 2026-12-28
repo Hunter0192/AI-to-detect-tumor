@@ -28,6 +28,7 @@ from gui.widgets import Chip, WrapLabel, elide_middle
 from models.base import check_output
 
 log = logging.getLogger(__name__)
+ZOOM_STEPS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0)
 SIDEBAR_W = 300
 FRAMEWORK_LABELS = {"none": "Classical", "tensorflow": "TensorFlow", "pytorch": "PyTorch"}
 
@@ -52,7 +53,7 @@ class App(ctk.CTk):
         self.clicks = []
         self.elapsed = None
         self.busy = self._loading = False
-        self.opacity, self.show_gt, self.show_pred = 0.85, True, True
+        self.opacity, self.show_gt, self.show_pred, self.zoom = 0.85, True, True, 1.0
         self.status = ("Ready. Choose a model and click Load model.", "info")
         self.device = None
 
@@ -205,13 +206,13 @@ class App(ctk.CTk):
         for i, (key, title, fn) in enumerate(specs):
             col = 2 - i if rtl else i
             panels.grid_columnconfigure(col, weight=1, uniform="p")
-            p = ImagePanel(panels, title, fn, f, rtl=rtl,
+            p = ImagePanel(panels, title, fn, f, rtl=rtl, on_wheel=self._on_wheel,
                            on_left=self.on_image_click if key == "original" else None,
                            on_right=self.on_image_undo if key == "original" else None)
             p.grid(row=0, column=col, sticky="nsew", padx=4)
             self.panels[key] = p
 
-        # control strip: legend paired with its switch; opacity
+        # control strip: legend paired with its switch; opacity and zoom
         strip = ctk.CTkFrame(c, fg_color=theme.PANEL, corner_radius=8)
         strip.grid(row=1, column=0, sticky="ew", padx=4, pady=(8, 8))
         self.gt_var = tk.BooleanVar(value=self.show_gt)
@@ -239,6 +240,15 @@ class App(ctk.CTk):
                 for w in (ctk.CTkLabel(right, text="Overlay opacity", font=f["small"], text_color=theme.TEXT),
                           self.opacity_slider, self.opacity_value):
                     w.pack(side=self.A, padx=4)
+            else:
+                self.zoom_label = ctk.CTkLabel(right, text="", font=f["small"], text_color=theme.TEXT, width=50)
+                for w in (ctk.CTkLabel(right, text="Zoom", font=f["small"], text_color=theme.TEXT),
+                          ctk.CTkButton(right, text="−", width=30, height=26, font=f["body"], fg_color=theme.CHIP,
+                                        hover_color=theme.BUTTON, command=lambda: self._zoom_step(-1)),
+                          self.zoom_label,
+                          ctk.CTkButton(right, text="+", width=30, height=26, font=f["body"], fg_color=theme.CHIP,
+                                        hover_color=theme.BUTTON, command=lambda: self._zoom_step(+1))):
+                    w.pack(side=self.A, padx=3)
 
         self.metrics_row = MetricsRow(c, self)
         self.metrics_row.grid(row=2, column=0, sticky="ew", padx=4)
@@ -261,6 +271,7 @@ class App(ctk.CTk):
         self.refresh_metrics()
         self.refresh_status()
         self.opacity_value.configure(text=f"{round(self.opacity * 100)}%")
+        self.zoom_label.configure(text=f"{round(self.zoom * 100)}%")
 
     def refresh_sidebar(self):
         for w in self.chips.winfo_children():
@@ -339,7 +350,7 @@ class App(ctk.CTk):
 
     # ================================================================ panel rendering
     def _view_for(self, arr, w, h):
-        return overlay.fit_view(arr.shape[1], arr.shape[0], w, h)
+        return overlay.fit_view(arr.shape[1], arr.shape[0], w, h, self.zoom)
 
     def _render_original(self, w, h):
         if self.image is None:
@@ -520,6 +531,15 @@ class App(ctk.CTk):
     def _on_show_pred(self):
         self.show_pred = self.pred_var.get()
         self.panels["prediction"].refresh()
+
+    def _zoom_step(self, d):
+        i = min(range(len(ZOOM_STEPS)), key=lambda k: abs(ZOOM_STEPS[k] - self.zoom))
+        self.zoom = ZOOM_STEPS[min(max(i + d, 0), len(ZOOM_STEPS) - 1)]
+        self.zoom_label.configure(text=f"{round(self.zoom * 100)}%")
+        self.refresh_panels()
+
+    def _on_wheel(self, d):
+        self._zoom_step(d)
 
     # ================================================================ threading + errors
     def _start_busy(self):
