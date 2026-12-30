@@ -1,36 +1,45 @@
-# MVI Task 3 GUI · v0.17 — Zoom
+# MVI Task 3 GUI · v0.18 — Arabic text test
 
-**Stage 2 · results — Jamal (B)** · builds on [v0.16](../v0.16)
+**Stage 3 · Arabic and inclusivity — Ahmed (C)** · builds on [v0.17](../v0.17)
 
 ## What it adds
-- Zoom − / + buttons (50 % … 400 %) and the mouse wheel zoom all three panels together, centred.
-- Click mapping uses the same view, so Task 1 clicks still land on the right pixel when zoomed.
+- `core/i18n.py: shape_rtl()` makes Arabic display correctly in Tk. On Windows, Tk already joins and reorders Arabic, so each line is wrapped in RLE … PDF; on Linux it uses `arabic-reshaper` + `python-bidi`. Measurements in `docs/arabic_rendering.md`. Override with `MVI_ARABIC_MODE=native|reshape`.
+- Test window: `tools/arabic_test.py` shows the design's Arabic strings raw and through `shape_rtl`, in Segoe UI (has Arabic glyphs).
+- `arabic-reshaper` and `python-bidi` added to requirements.txt; wrapped labels shape each line after wrapping.
 
 ## How to use it
-- Zoom in, then click the tumour with GrowCut: the markers stay on the clicked pixel.
+- `python tools\arabic_test.py` and compare the two columns.
 
 ## Done when
-+/− buttons zoom the image panels, and Task 1 clicks still land on the right pixels when zoomed.
+A test label shows Arabic correctly: letters joined, words in the right order, using a font with Arabic characters.
+
+## Notes
+- On Windows the reshape → get_display route reversed Arabic digits, so Windows uses the system text engine instead (see docs/arabic_rendering.md).
+- The sample text still says "الورم"; the app strings were changed to "المنطقة المطلوبة" in v0.19.
 
 ## Known issues / not yet
-- Zoom keeps the image centred; there is no panning.
+- The app itself is still English-only; the DEV mirror switch is still there.
 
-## Files changed since v0.16
-- changed: `gui/main_window.py`
-- changed: `gui/panels.py`
+## Files changed since v0.17
+- added: `core/i18n.py`
+- added: `docs/`
+- added: `tests/test_i18n.py`
+- added: `tools/`
+- changed: `gui/widgets.py`
+- changed: `requirements.txt`
 
 ## Run
-From this folder (uses the shared virtual environment in `task3_gui\.venv`):
+From the repository folder:
 
 ```powershell
-cd "D:\MVI Project\task3_gui\v0.17"
-..\.venv\Scripts\python app.py
+python -m pip install -r requirements.txt
+python app.py
 ```
 
 Tests:
 
 ```powershell
-..\.venv\Scripts\python -m pytest -q
+python -m pytest -q
 ```
 
 ## Screenshot
