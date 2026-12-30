@@ -2,6 +2,7 @@
   "app_title": "Medical Image Segmentation",
   "lang_en": "English",
   "lang_ar": "العربية",
+  "text_size": "Text size",
   "sec_model": "1 · MODEL",
   "choose_model": "Choose a model",
   "load_model": "Load model",

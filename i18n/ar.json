@@ -2,6 +2,7 @@
   "app_title": "تجزئة الصور الطبية",
   "lang_en": "English",
   "lang_ar": "العربية",
+  "text_size": "حجم الخط",
   "sec_model": "1 · النموذج",
   "choose_model": "اختر نموذجًا",
   "load_model": "تحميل النموذج",

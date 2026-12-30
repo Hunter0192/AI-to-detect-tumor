@@ -53,6 +53,7 @@ class App(ctk.CTk):
         self.elapsed = None
         self.busy = self._loading = False
         self.opacity, self.show_gt, self.show_pred, self.zoom = 0.85, True, True, 1.0
+        self.text_scale_i = 1
         self.status = ("status_ready", {}, "info")
         self.device = None
 
@@ -122,6 +123,12 @@ class App(ctk.CTk):
             selected_color=theme.BUTTON, selected_hover_color=theme.BUTTON_HOVER)
         self.lang_switch.set(t("lang_ar") if self.i18n.rtl else t("lang_en"))
         items.append(self.lang_switch)
+        size = ctk.CTkFrame(right, fg_color="transparent")
+        ctk.CTkLabel(size, text=t("text_size"), font=f["body"], text_color=theme.TEXT).pack(side=self.A, padx=(0, 6) if not self.i18n.rtl else (6, 0))
+        for label, d in (("A−", -1), ("A+", +1)):
+            ctk.CTkButton(size, text=label, width=38, font=f["body"], fg_color=theme.CHIP,
+                          hover_color=theme.BUTTON, command=lambda d=d: self._on_text_size(d)).pack(side=self.A, padx=2)
+        items.append(size)
         for w in items:
             w.pack(side=self.A, padx=8)
 
@@ -398,6 +405,11 @@ class App(ctk.CTk):
         if lang != self.i18n.lang:
             self.i18n.set_lang(lang)
             self.build_ui()
+
+    def _on_text_size(self, d):
+        self.text_scale_i = min(max(self.text_scale_i + d, 0), len(theme.TEXT_SCALES) - 1)
+        self.fonts.set_scale(theme.TEXT_SCALES[self.text_scale_i])
+        self.build_ui()                       # re-wrap long texts for the new size
 
     # ================================================================ events: model
     def _on_select(self, name):
