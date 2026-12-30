@@ -1,5 +1,4 @@
-"""Arabic display test (slot C). shape_rtl(text) returns display-ready right-to-left text.
-The translation system (t("key"), English/Arabic string files) comes in the next version.
+"""Translation system (slot C). t("key", **params) returns display-ready text.
 
 Arabic display depends on the OS (measured 2026-12-11, see docs/arabic_rendering.md):
 - Windows: Tk draws through the system text engine, which already joins Arabic letters and
@@ -10,8 +9,14 @@ Arabic display depends on the OS (measured 2026-12-11, see docs/arabic_rendering
   reorder (python-bidi get_display) before display.
 "auto" picks per OS. Override with the environment variable MVI_ARABIC_MODE=native|reshape.
 File names, model names and numbers inside a string stay left-to-right in both modes."""
+import json
 import os
 import sys
+
+from core.paths import project_path
+
+LANGS = ("en", "ar")
+RTL_LANGS = {"ar"}
 
 try:
     import arabic_reshaper
@@ -34,6 +39,11 @@ def _default_mode() -> str:
 ARABIC_MODE = _default_mode()
 
 
+def load_strings(lang: str) -> dict:
+    with open(project_path("i18n", f"{lang}.json"), encoding="utf-8") as f:
+        return {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+
+
 def reshape_and_reorder(text: str) -> str:
     """Arabic shaping + visual reordering, line by line (for Tk builds without bidi)."""
     if _SHAPER is None or not any("؀" <= ch <= "ۿ" for ch in text):
@@ -53,3 +63,34 @@ def shape_rtl(text: str) -> str:
     """Display-ready right-to-left text for this OS. Safe to call on any text."""
     return embed_rtl(text) if ARABIC_MODE == "native" else reshape_and_reorder(text)
 
+
+class I18n:
+    def __init__(self, lang: str = "en"):
+        self._strings = {code: load_strings(code) for code in LANGS}
+        self.lang = lang
+
+    @property
+    def rtl(self) -> bool:
+        return self.lang in RTL_LANGS
+
+    def set_lang(self, lang: str) -> None:
+        if lang in LANGS:
+            self.lang = lang
+
+    def raw(self, key: str, **params) -> str:
+        """Logical-order text (not reshaped). Missing keys fall back to English, then to the key."""
+        text = self._strings[self.lang].get(key) or self._strings["en"].get(key) or key
+        if params:
+            try:
+                text = text.format(**params)
+            except (KeyError, IndexError, ValueError):
+                pass
+        return text
+
+    def t(self, key: str, **params) -> str:
+        text = self.raw(key, **params)
+        return shape_rtl(text) if self.rtl else text
+
+    def shape(self, text: str) -> str:
+        """Display-ready version of text that did not come from the string files."""
+        return shape_rtl(text) if self.rtl else text

@@ -1,32 +1,34 @@
-# MVI Task 3 GUI · v0.18 — Arabic text test
+# MVI Task 3 GUI · v0.19 — Language switch for buttons and labels
 
-**Stage 3 · Arabic and inclusivity — Ahmed (C)** · builds on [v0.17](../v0.17)
+**Stage 3 · Arabic and inclusivity — Ahmed (C)** · builds on [v0.18](../v0.18)
 
 ## What it adds
-- `core/i18n.py: shape_rtl()` makes Arabic display correctly in Tk. On Windows, Tk already joins and reorders Arabic, so each line is wrapped in RLE … PDF; on Linux it uses `arabic-reshaper` + `python-bidi`. Measurements in `docs/arabic_rendering.md`. Override with `MVI_ARABIC_MODE=native|reshape`.
-- Test window: `tools/arabic_test.py` shows the design's Arabic strings raw and through `shape_rtl`, in Segoe UI (has Arabic glyphs).
-- `arabic-reshaper` and `python-bidi` added to requirements.txt; wrapped labels shape each line after wrapping.
+- `i18n/en.json` + `i18n/ar.json` and `I18n.t("key")`; every button and label goes through `t()`.
+- English | العربية switch in the top bar (or `app.py --lang ar`). Arabic turns on the mirrored layout from v0.3, English turns it off. The DEV switch is removed.
+- The modality chip has an Arabic text too (`modality_ar` in `config/team.json`).
+- Missing Arabic keys fall back to English.
 
 ## How to use it
-- `python tools\arabic_test.py` and compare the two columns.
+- Click العربية, then English.
 
 ## Done when
-A test label shows Arabic correctly: letters joined, words in the right order, using a font with Arabic characters.
-
-## Notes
-- On Windows the reshape → get_display route reversed Arabic digits, so Windows uses the system text engine instead (see docs/arabic_rendering.md).
-- The sample text still says "الورم"; the app strings were changed to "المنطقة المطلوبة" in v0.19.
+The EN/AR switch changes every button and label, and mirrors the layout in Arabic.
 
 ## Known issues / not yet
-- The app itself is still English-only; the DEV mirror switch is still there.
+- Status messages, error messages, tooltips and metric notes are still English in Arabic mode (v0.20).
+- Arabic strings checked by Ahmed (native speaker), 30 Dec 2026.
 
-## Files changed since v0.17
-- added: `core/i18n.py`
-- added: `docs/`
-- added: `tests/test_i18n.py`
-- added: `tools/`
-- changed: `gui/widgets.py`
-- changed: `requirements.txt`
+## Files changed since v0.18
+- added: `i18n/`
+- changed: `app.py`
+- changed: `config/team.json`
+- changed: `core/i18n.py`
+- changed: `core/registry.py`
+- changed: `gui/main_window.py`
+- changed: `gui/metrics_panel.py`
+- changed: `gui/panels.py`
+- changed: `tests/test_i18n.py`
+- removed: `tools/`
 
 ## Run
 From the repository folder:
