@@ -8,14 +8,14 @@ from core.i18n import I18n, load_strings
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
-def test_arabic_keys_exist_in_english():
+def test_same_keys_in_both_languages():
     en, ar = load_strings("en"), load_strings("ar")
-    assert set(ar) <= set(en), f"unknown keys in ar: {set(ar) - set(en)}"
+    assert set(en) == set(ar), f"missing in ar: {set(en) - set(ar)}, missing in en: {set(ar) - set(en)}"
 
 
 def test_same_placeholders():
     en, ar = load_strings("en"), load_strings("ar")
-    for k in ar:
+    for k in en:
         assert set(PLACEHOLDER.findall(en[k])) == set(PLACEHOLDER.findall(ar[k])), k
 
 

@@ -1,34 +1,24 @@
-# MVI Task 3 GUI · v0.19 — Language switch for buttons and labels
+# MVI Task 3 GUI · v0.20 — Translate everything else
 
-**Stage 3 · Arabic and inclusivity — Ahmed (C)** · builds on [v0.18](../v0.18)
+**Stage 3 · Arabic and inclusivity — Ahmed (C)** · builds on [v0.19](../v0.19)
 
 ## What it adds
-- `i18n/en.json` + `i18n/ar.json` and `I18n.t("key")`; every button and label goes through `t()`.
-- English | العربية switch in the top bar (or `app.py --lang ar`). Arabic turns on the mirrored layout from v0.3, English turns it off. The DEV switch is removed.
-- The modality chip has an Arabic text too (`modality_ar` in `config/team.json`).
-- Missing Arabic keys fall back to English.
+- Arabic for every status message, error message, metric note, tooltip and panel hint.
+- Numbers, file names, model names and units stay left-to-right inside Arabic text.
+- Test: both languages have exactly the same keys and the same {placeholders}.
 
 ## How to use it
-- Click العربية, then English.
+- Switch to Arabic, then load a model, open files, Run, hover the (i) buttons, trigger a warning.
 
 ## Done when
-The EN/AR switch changes every button and label, and mirrors the layout in Arabic.
+Status messages, errors and tooltips also switch language; numbers, file names and px stay LTR.
 
 ## Known issues / not yet
-- Status messages, error messages, tooltips and metric notes are still English in Arabic mode (v0.20).
 - Arabic strings checked by Ahmed (native speaker), 30 Dec 2026.
 
-## Files changed since v0.18
-- added: `i18n/`
-- changed: `app.py`
-- changed: `config/team.json`
-- changed: `core/i18n.py`
-- changed: `core/registry.py`
-- changed: `gui/main_window.py`
-- changed: `gui/metrics_panel.py`
-- changed: `gui/panels.py`
+## Files changed since v0.19
+- changed: `i18n/ar.json`
 - changed: `tests/test_i18n.py`
-- removed: `tools/`
 
 ## Run
 From the repository folder:
