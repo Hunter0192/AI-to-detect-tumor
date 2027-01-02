@@ -1,36 +1,38 @@
-# MVI Task 3 GUI · v0.17 — Zoom
+# MVI Task 3 GUI · v0.21 — Text size
 
-**Stage 2 · results — Jamal (B)** · builds on [v0.16](../v0.16)
+**Stage 3 · Arabic and inclusivity — Ahmed (C)** · builds on [v0.20](../v0.20)
 
 ## What it adds
-- Zoom − / + buttons (50 % … 400 %) and the mouse wheel zoom all three panels together, centred.
-- Click mapping uses the same view, so Task 1 clicks still land on the right pixel when zoomed.
+- Text size A− / A+ in the top bar: 4 steps (90 %, 100 %, 115 %, 130 %). All widgets share font objects, and the window is rebuilt so long texts re-wrap.
 
 ## How to use it
-- Zoom in, then click the tumour with GrowCut: the markers stay on the clicked pixel.
+- Click A+ three times, in English and in Arabic.
 
 ## Done when
-+/− buttons zoom the image panels, and Task 1 clicks still land on the right pixels when zoomed.
+A−/A+ changes font size and the layout still fits at the largest size, in both languages.
 
 ## Known issues / not yet
-- Zoom keeps the image centred; there is no panning.
+- Long model names are cut off in the dropdown at large text sizes (the list itself shows them in full).
+- Arabic strings checked by Ahmed (native speaker), 30 Dec 2026.
 
-## Files changed since v0.16
+## Files changed since v0.20
 - changed: `gui/main_window.py`
-- changed: `gui/panels.py`
+- changed: `gui/theme.py`
+- changed: `i18n/ar.json`
+- changed: `i18n/en.json`
 
 ## Run
-From this folder (uses the shared virtual environment in `task3_gui\.venv`):
+From the repository folder:
 
 ```powershell
-cd "D:\MVI Project\task3_gui\v0.17"
-..\.venv\Scripts\python app.py
+python -m pip install -r requirements.txt
+python app.py
 ```
 
 Tests:
 
 ```powershell
-..\.venv\Scripts\python -m pytest -q
+python -m pytest -q
 ```
 
 ## Screenshot
