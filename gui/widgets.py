@@ -1,6 +1,7 @@
 """Small reusable widgets: right-to-left-safe wrapping labels, chips, tooltip popups."""
 import customtkinter as ctk
 
+from core.i18n import shape_rtl
 from gui import theme
 
 
@@ -12,13 +13,14 @@ def _scaling(widget) -> float:
 
 
 def wrap_lines(text: str, font, width_px: int) -> list:
-    """Greedy word wrap, measured with the label's font."""
+    """Greedy word wrap in LOGICAL order (before bidi reordering), measured on shaped text.
+    Wrapping must happen before reordering, otherwise Tk wraps reversed Arabic lines in the wrong order."""
     lines = []
     for para in text.split("\n"):
         cur = ""
         for word in para.split(" "):
             cand = word if not cur else cur + " " + word
-            if cur and font.measure(cand) > width_px:
+            if cur and font.measure(shape_rtl(cand)) > width_px:
                 lines.append(cur)
                 cur = word
             else:
@@ -39,7 +41,7 @@ def elide_middle(text: str, font, width_px: int) -> str:
 
 
 class WrapLabel(ctk.CTkLabel):
-    """Label that wraps text itself, left- or right-aligned."""
+    """Label that wraps text itself, then shapes/reorders each line for Arabic."""
 
     def __init__(self, master, text="", wrap=260, rtl=False, font=None, **kw):
         self._logical, self._wrap, self._rtl, self._font_obj = text, wrap, rtl, font
@@ -61,7 +63,7 @@ class WrapLabel(ctk.CTkLabel):
         # CTkFont.measure() returns unscaled (logical) pixels, same unit as self._wrap
         lines = wrap_lines(self._logical, self._font_obj, int(self._wrap))
         text = "\n".join(lines)
-        self.configure(text=text)
+        self.configure(text=shape_rtl(text) if self._rtl else text)
 
     def rewrap(self):
         self._render()

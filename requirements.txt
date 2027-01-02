@@ -4,6 +4,8 @@ opencv-python==5.0.0.93
 pillow==12.3.0
 scipy==1.15.3
 customtkinter==6.0.0
+arabic-reshaper==3.1.0
+python-bidi==0.6.12
 pytest==9.2.0
 # Deep-learning frameworks are optional and heavy:
 #   pip install -r requirements-tf.txt      (TensorFlow models)

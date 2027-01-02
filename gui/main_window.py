@@ -1,8 +1,7 @@
-"""Main window (slot A): approved layout, wired to the registry, metrics and overlay.
+"""Main window (slot A): approved layout, wired to the registry, metrics, overlay, i18n and sound.
 
-All app state lives on App; widgets are rebuilt from that state when the layout direction
-changes. Every widget is placed through one setting, self.direction ("ltr" or "rtl"), so the
-whole layout can mirror for Arabic later. For now a temporary developer switch flips it.
+All app state lives on App; widgets are rebuilt from that state when the language changes
+(so every label is re-translated and the whole layout mirrors for Arabic).
 Long work (model load, prediction) runs in a background thread; results come back through
 a queue that the Tk main loop polls with .after(), so widgets are only touched on the main thread."""
 import logging
@@ -19,6 +18,7 @@ import numpy as np
 
 from core import metrics as M
 from core import overlay
+from core.i18n import I18n
 from core.imageio import IMAGE_TYPES, load_image, load_mask
 from core.registry import Registry
 from gui import theme
@@ -30,18 +30,17 @@ from models.base import check_output
 log = logging.getLogger(__name__)
 ZOOM_STEPS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0)
 SIDEBAR_W = 300
-FRAMEWORK_LABELS = {"none": "Classical", "tensorflow": "TensorFlow", "pytorch": "PyTorch"}
 
 
 class App(ctk.CTk):
-    def __init__(self, direction: str = "ltr"):
+    def __init__(self, lang: str = "en"):
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
         super().__init__(fg_color=theme.WINDOW)
         self._fit_to_screen(1280, 800)
-        self.direction, self.fonts = direction, theme.Fonts()
+        self.i18n, self.fonts = I18n(lang), theme.Fonts()
 
-        # ---- state (survives layout rebuilds) ----
+        # ---- state (survives language switches) ----
         self.registry = Registry()
         self.selected = None            # ModelEntry chosen in the dropdown
         self.model = None               # loaded SegModel
@@ -54,7 +53,7 @@ class App(ctk.CTk):
         self.elapsed = None
         self.busy = self._loading = False
         self.opacity, self.show_gt, self.show_pred, self.zoom = 0.85, True, True, 1.0
-        self.status = ("Ready. Choose a model and click Load model.", "info")
+        self.status = ("status_ready", {}, "info")
         self.device = None
 
         self._q = queue.Queue()
@@ -63,10 +62,6 @@ class App(ctk.CTk):
         if self.registry and self.registry.entries:
             self.selected = self.registry.entries[0]
         self.build_ui()
-
-    @property
-    def rtl(self) -> bool:
-        return self.direction == "rtl"
 
     # ================================================================ layout
     def _fit_to_screen(self, w, h):
@@ -91,10 +86,10 @@ class App(ctk.CTk):
     def build_ui(self):
         if self.ui is not None:
             self.ui.destroy()
-        rtl = self.rtl
+        rtl, t, f = self.i18n.rtl, self.i18n.t, self.fonts
         self.A, self.B = ("right", "left") if rtl else ("left", "right")
         self.anchor = "e" if rtl else "w"
-        self.title("Medical Image Segmentation")
+        self.title(self.i18n.raw("app_title"))
         self.ui = ctk.CTkFrame(self, fg_color=theme.WINDOW, corner_radius=0)
         self.ui.pack(fill="both", expand=True)
         self.ui.grid_rowconfigure(1, weight=1)
@@ -114,75 +109,78 @@ class App(ctk.CTk):
         self.refresh_all()
 
     def _build_topbar(self):
-        f = self.fonts
+        t, f = self.i18n.t, self.fonts
         bar = ctk.CTkFrame(self.ui, height=56, fg_color=theme.PANEL, corner_radius=0)
         bar.grid(row=0, column=0, sticky="ew", pady=(0, 8))
         bar.pack_propagate(False)
-        ctk.CTkLabel(bar, text="Medical Image Segmentation", font=f["title"], text_color=theme.TEXT).pack(side=self.A, padx=16)
+        ctk.CTkLabel(bar, text=t("app_title"), font=f["title"], text_color=theme.TEXT).pack(side=self.A, padx=16)
         right = ctk.CTkFrame(bar, fg_color="transparent")
         right.pack(side=self.B, padx=12)
         items = []
-        # temporary developer switch (removed when the language switch arrives)
-        self.dir_var = tk.BooleanVar(value=self.rtl)
-        self.dir_switch = ctk.CTkSwitch(right, text="DEV: mirror layout (RTL)", variable=self.dir_var,
-                                        command=self._on_direction, font=f["small"],
-                                        progress_color=theme.WARNING, text_color=theme.TEXT_2)
-        items.append(self.dir_switch)
+        self.lang_switch = ctk.CTkSegmentedButton(
+            right, values=[t("lang_en"), t("lang_ar")], font=f["body"], command=self._on_lang,
+            selected_color=theme.BUTTON, selected_hover_color=theme.BUTTON_HOVER)
+        self.lang_switch.set(t("lang_ar") if self.i18n.rtl else t("lang_en"))
+        items.append(self.lang_switch)
         for w in items:
             w.pack(side=self.A, padx=8)
 
-    def _section_title(self, parent, text):
-        ctk.CTkLabel(parent, text=text, font=self.fonts["section"], text_color=theme.TEXT_2,
+    def _section_title(self, parent, key):
+        ctk.CTkLabel(parent, text=self.i18n.t(key), font=self.fonts["section"], text_color=theme.TEXT_2,
                      anchor=self.anchor).pack(fill="x", padx=14, pady=(12, 6))
 
-    def _button(self, parent, text, command, height=34, font="button", color=theme.BUTTON):
-        return ctk.CTkButton(parent, text=text, command=command, height=height,
+    def _button(self, parent, key, command, height=34, font="button", color=theme.BUTTON):
+        return ctk.CTkButton(parent, text=self.i18n.t(key), command=command, height=height,
                              font=self.fonts[font], fg_color=color, hover_color=theme.BUTTON_HOVER)
 
     def _build_sidebar(self, parent):
-        f, rtl = self.fonts, self.rtl
+        t, f, rtl = self.i18n.t, self.fonts, self.i18n.rtl
         sb = ctk.CTkScrollableFrame(parent, width=SIDEBAR_W - 20, fg_color=theme.PANEL, corner_radius=8)
         wrap = SIDEBAR_W - 48
 
         # 1 MODEL
-        self._section_title(sb, "1 · MODEL")
+        self._section_title(sb, "sec_model")
         names = [self.registry.display_name(e) for e in self.registry.entries] if self.registry else []
-        self.model_menu = ctk.CTkOptionMenu(sb, values=names or ["Choose a model"], command=self._on_select,
+        self.model_menu = ctk.CTkOptionMenu(sb, values=names or [t("choose_model")], command=self._on_select,
                                             font=f["small"], dropdown_font=f["small"], dynamic_resizing=False,
                                             fg_color=theme.PANEL_2, button_color=theme.BUTTON,
                                             button_hover_color=theme.BUTTON_HOVER, anchor="w")  # model names are LTR
-        self.model_menu.set(self.registry.display_name(self.selected) if self.selected else "Choose a model")
+        self.model_menu.set(self.registry.display_name(self.selected) if self.selected else t("choose_model"))
         self.model_menu.pack(fill="x", padx=14)
         self.chips = ctk.CTkFrame(sb, fg_color="transparent")
         self.chips.pack(fill="x", padx=14, pady=6)
-        self.load_btn = self._button(sb, "Load model", self.on_load_model)
+        self.load_btn = self._button(sb, "load_model", self.on_load_model)
         self.load_btn.pack(fill="x", padx=14, pady=(2, 4))
-        self.model_status = ctk.CTkLabel(sb, text="", font=f["small"], anchor=self.anchor)
-        self.model_status.pack(fill="x", padx=14)
+        status = ctk.CTkFrame(sb, fg_color="transparent")      # icon and text are two labels, so the icon mirrors too
+        status.pack(fill="x", padx=14)
+        self.model_icon = ctk.CTkLabel(status, text="", font=f["small"])
+        self.model_icon.pack(side=self.A)
+        self.model_status = ctk.CTkLabel(status, text="", font=f["small"])
+        self.model_status.pack(side=self.A, padx=4)
 
         # 2 INPUT
-        self._section_title(sb, "2 · INPUT")
-        self._button(sb, "Open image", self.on_open_image).pack(fill="x", padx=14)
+        self._section_title(sb, "sec_input")
+        self._button(sb, "open_image", self.on_open_image).pack(fill="x", padx=14)
         self.image_info = ctk.CTkLabel(sb, text="", font=f["small"], text_color=theme.TEXT_2, anchor=self.anchor)
         self.image_info.pack(fill="x", padx=14, pady=(2, 8))
-        self._button(sb, "Open ground-truth mask", self.on_open_mask).pack(fill="x", padx=14)
+        self._button(sb, "open_mask", self.on_open_mask).pack(fill="x", padx=14)
         self.mask_info = ctk.CTkLabel(sb, text="", font=f["small"], text_color=theme.TEXT_2, anchor=self.anchor)
         self.mask_info.pack(fill="x", padx=14, pady=(2, 4))
         self.click_box = ctk.CTkFrame(sb, fg_color=theme.PANEL_2, corner_radius=6)
-        WrapLabel(self.click_box, text="Click the tumour in the Original image. Left click = add point, right click = undo.",
-                  wrap=wrap - 40, rtl=rtl, font=f["small"], text_color=theme.TEXT).pack(fill="x", padx=8, pady=(6, 2))
+        WrapLabel(self.click_box, text=self.i18n.raw("click_hint"), wrap=wrap - 40, rtl=rtl, font=f["small"],
+                  text_color=theme.TEXT).pack(fill="x", padx=8, pady=(6, 2))
         row = ctk.CTkFrame(self.click_box, fg_color="transparent")
         row.pack(fill="x", padx=8, pady=(0, 6))
         self.clicks_label = ctk.CTkLabel(row, text="", font=f["small"], text_color=theme.TEXT_2)
         self.clicks_label.pack(side=self.A)
-        ctk.CTkButton(row, text="Clear points", height=26, width=100, font=f["small"], fg_color=theme.CHIP,
+        ctk.CTkButton(row, text=t("clear_clicks"), height=26, width=100, font=f["small"], fg_color=theme.CHIP,
                       hover_color=theme.BUTTON, command=self.on_clear_clicks).pack(side=self.B)
 
         # 3 RUN
         self.run_title_anchor = ctk.CTkFrame(sb, fg_color="transparent", height=0)
         self.run_title_anchor.pack(fill="x")
-        self._section_title(sb, "3 · RUN")
-        self.run_btn = self._button(sb, "Run segmentation", self.on_run, height=46, font="run")
+        self._section_title(sb, "sec_run")
+        self.run_btn = self._button(sb, "run", self.on_run, height=46, font="run")
         self.run_btn.pack(fill="x", padx=14)
         self.progress = ctk.CTkProgressBar(sb, mode="determinate", progress_color=theme.BUTTON, height=8)
         self.progress.pack(fill="x", padx=14, pady=(10, 4))
@@ -192,7 +190,7 @@ class App(ctk.CTk):
         return sb
 
     def _build_centre(self, parent):
-        f, rtl = self.fonts, self.rtl
+        t, f, rtl = self.i18n.t, self.fonts, self.i18n.rtl
         c = ctk.CTkFrame(parent, fg_color="transparent")
         c.grid_rowconfigure(0, weight=1)
         c.grid_columnconfigure(0, weight=1)
@@ -200,13 +198,13 @@ class App(ctk.CTk):
         panels = ctk.CTkFrame(c, fg_color="transparent")
         panels.grid(row=0, column=0, sticky="nsew")
         panels.grid_rowconfigure(0, weight=1)
-        specs = [("original", "Original", self._render_original), ("ground_truth", "Ground truth", self._render_gt),
-                 ("prediction", "Prediction + boundaries", self._render_pred)]
+        specs = [("original", self._render_original), ("ground_truth", self._render_gt),
+                 ("prediction", self._render_pred)]
         self.panels = {}
-        for i, (key, title, fn) in enumerate(specs):
+        for i, (key, fn) in enumerate(specs):
             col = 2 - i if rtl else i
             panels.grid_columnconfigure(col, weight=1, uniform="p")
-            p = ImagePanel(panels, title, fn, f, rtl=rtl, on_wheel=self._on_wheel,
+            p = ImagePanel(panels, t(key), fn, f, rtl=rtl, on_wheel=self._on_wheel,
                            on_left=self.on_image_click if key == "original" else None,
                            on_right=self.on_image_undo if key == "original" else None)
             p.grid(row=0, column=col, sticky="nsew", padx=4)
@@ -217,17 +215,17 @@ class App(ctk.CTk):
         strip.grid(row=1, column=0, sticky="ew", padx=4, pady=(8, 8))
         self.gt_var = tk.BooleanVar(value=self.show_gt)
         self.pred_var = tk.BooleanVar(value=self.show_pred)
-        for r, (color, dashed, leg, sw_text, var, cmd) in enumerate((
-                (theme.GT, False, "Ground truth (solid line)", "Show ground truth", self.gt_var, self._on_show_gt),
-                (theme.PRED, True, "Prediction (dashed line)", "Show prediction", self.pred_var, self._on_show_pred))):
+        for r, (color, dashed, leg, sw_key, var, cmd) in enumerate((
+                (theme.GT, False, "legend_gt", "show_gt", self.gt_var, self._on_show_gt),
+                (theme.PRED, True, "legend_pred", "show_pred", self.pred_var, self._on_show_pred))):
             row = ctk.CTkFrame(strip, fg_color="transparent")
             row.pack(fill="x", padx=12, pady=(8 if r == 0 else 2, 2 if r == 0 else 8))
             sample = tk.Canvas(row, width=36, height=14, bg=theme.PANEL, highlightthickness=0)
             sample.create_line(2, 7, 34, 7, fill=color, width=3, dash=(6, 4) if dashed else None)
             sample.pack(side=self.A)
-            ctk.CTkLabel(row, text=leg, font=f["small"], text_color=theme.TEXT, width=190,
+            ctk.CTkLabel(row, text=t(leg), font=f["small"], text_color=theme.TEXT, width=190,
                          anchor=self.anchor).pack(side=self.A, padx=6)
-            ctk.CTkSwitch(row, text=sw_text, variable=var, command=cmd, font=f["small"],
+            ctk.CTkSwitch(row, text=t(sw_key), variable=var, command=cmd, font=f["small"],
                           progress_color=color, text_color=theme.TEXT).pack(side=self.A, padx=10)
             right = ctk.CTkFrame(row, fg_color="transparent")
             right.pack(side=self.B)
@@ -237,12 +235,12 @@ class App(ctk.CTk):
                                                     command=self._on_opacity, progress_color=theme.BUTTON,
                                                     button_color=theme.TEXT, button_hover_color=theme.TEXT_2)
                 self.opacity_slider.set(round(self.opacity * 100))
-                for w in (ctk.CTkLabel(right, text="Overlay opacity", font=f["small"], text_color=theme.TEXT),
+                for w in (ctk.CTkLabel(right, text=t("opacity"), font=f["small"], text_color=theme.TEXT),
                           self.opacity_slider, self.opacity_value):
                     w.pack(side=self.A, padx=4)
             else:
                 self.zoom_label = ctk.CTkLabel(right, text="", font=f["small"], text_color=theme.TEXT, width=50)
-                for w in (ctk.CTkLabel(right, text="Zoom", font=f["small"], text_color=theme.TEXT),
+                for w in (ctk.CTkLabel(right, text=t("zoom"), font=f["small"], text_color=theme.TEXT),
                           ctk.CTkButton(right, text="−", width=30, height=26, font=f["body"], fg_color=theme.CHIP,
                                         hover_color=theme.BUTTON, command=lambda: self._zoom_step(-1)),
                           self.zoom_label,
@@ -274,41 +272,49 @@ class App(ctk.CTk):
         self.zoom_label.configure(text=f"{round(self.zoom * 100)}%")
 
     def refresh_sidebar(self):
+        t = self.i18n.t
         for w in self.chips.winfo_children():
             w.destroy()
         e = self.selected
         if e is not None:
             loaded = self.model is not None and self.model_entry is e
-            chips = [f"Task {e.task}", FRAMEWORK_LABELS[e.framework], self.registry.modality(e)]
+            chips = [t("chip_task", n=e.task), t(f"fw_{e.framework}"),
+                     self.i18n.shape(self.registry.modality(e, self.i18n.lang))]
             if loaded:
-                chips.append("Needs clicks" if self.model.needs_clicks else "Automatic")
-            for i, text in enumerate(chips):
-                Chip(self.chips, text, self.fonts["chip"]).grid(row=i // 2, column=(1 - i % 2) if self.rtl else i % 2,
-                                                                 padx=2, pady=2, sticky="e" if self.rtl else "w")
+                chips.append(t("chip_clicks") if self.model.needs_clicks else t("chip_auto"))
+            rtl = self.i18n.rtl
+            self.chips.grid_columnconfigure(0, weight=1 if rtl else 0)       # Arabic: chips start at the right edge
+            # (row, column, columnspan); the Arabic modality is long, so it gets a row of its own
+            cells = [(0, 1, 1), (0, 0, 1), (1, 0, 2), (2, 1, 1)] if rtl else [(0, 0, 1), (0, 1, 1), (1, 0, 1), (1, 1, 1)]
+            for text, (row, col, span) in zip(chips, cells):
+                Chip(self.chips, text, self.fonts["chip"]).grid(row=row, column=col, columnspan=span,
+                                                                padx=2, pady=2, sticky="e" if rtl else "w")
         if self._loading:
-            self.model_status.configure(text="… Status: loading…", text_color=theme.TEXT_2)
+            icon, key, color = "…", "status_loading", theme.TEXT_2
         elif self.model is not None and self.model_entry is self.selected:
-            self.model_status.configure(text="✔ Status: loaded and ready", text_color=theme.SUCCESS)
+            icon, key, color = "✔", "status_loaded", theme.SUCCESS
         else:
-            self.model_status.configure(text="○ Status: no model loaded", text_color=theme.TEXT_2)
+            icon, key, color = "○", "status_none", theme.TEXT_2
+        self.model_icon.configure(text=icon, text_color=color)
+        self.model_status.configure(text=t(key), text_color=color)
         self.image_info.configure(text=self._file_info(self.image_name, self.image))
         self.mask_info.configure(text=self._file_info(self.mask_name, self.mask))
         if self.model is not None and self.model.needs_clicks:
             if not self.click_box.winfo_ismapped():
                 self.click_box.pack(fill="x", padx=14, pady=(8, 0), before=self.run_title_anchor)
-            self.clicks_label.configure(text=f"Points: {len(self.clicks)}")
+            self.clicks_label.configure(text=t("clicks_count", n=len(self.clicks)))
         else:
             self.click_box.pack_forget()
         self.panels["original"].set_cursor("crosshair" if self.model is not None and self.model.needs_clicks else "")
         state = "disabled" if self.busy else "normal"
-        self.run_btn.configure(state=state, text="Running…" if self.busy and not self._loading else "Run segmentation")
+        self.run_btn.configure(state=state, text=t("running") if self.busy and not self._loading else t("run"))
         self.load_btn.configure(state=state)
-        self.done_label.configure(text=f"Done in {self.elapsed:.2f} s" if self.elapsed is not None else "")
+        self.done_label.configure(text=t("done_in", s=f"{self.elapsed:.2f}") if self.elapsed is not None else "")
 
     def _file_info(self, name, arr):
         if name is None or arr is None:
-            return "No file chosen"
-        size = f" · {arr.shape[1]}×{arr.shape[0]}"
+            return self.i18n.t("no_file")
+        size = f" · {arr.shape[1]}×{arr.shape[0]}"            # file names and numbers stay LTR
         font = self.fonts["small"]
         return elide_middle(name, font, SIDEBAR_W - 60 - font.measure(size)) + size
 
@@ -320,12 +326,13 @@ class App(ctk.CTk):
         self.metrics_row.update_values()
 
     def refresh_status(self):
-        text, kind = self.status
-        self.status_label.configure(text=text, text_color=theme.TEXT if kind != "success" else theme.SUCCESS)
-        self.device_label.configure(text=f"Device: {self.device}" if self.device else "Device: –")
+        key, params, kind = self.status
+        self.status_label.configure(text=self.i18n.t(key, **params),
+                                    text_color=theme.TEXT if kind != "success" else theme.SUCCESS)
+        self.device_label.configure(text=self.i18n.t("device", d=self.device) if self.device else self.i18n.t("device_none"))
 
-    def set_status(self, text, kind="info"):
-        self.status = (text, kind)
+    def set_status(self, key, kind="info", **params):
+        self.status = (key, params, kind)
         if self.ui is not None:
             self.refresh_status()
 
@@ -333,15 +340,19 @@ class App(ctk.CTk):
     def mask_matches(self) -> bool:
         return self.mask is not None and self.image is not None and self.mask.shape[:2] == self.image.shape[:2]
 
-    def metrics_note(self) -> str:
+    def metrics_note_key(self):
         if self.mask is None:
-            return "Load a ground-truth mask to see the metrics."
+            return "metrics_need_mask"
         if self.image is not None and not self.mask_matches():
-            return (f"The mask size ({self.mask.shape[1]}×{self.mask.shape[0]}) is different from the image size "
-                    f"({self.image.shape[1]}×{self.image.shape[0]}). Metrics need the same size.")
+            return "metrics_size_mismatch"
         if self.pred is None:
-            return "Run segmentation to see the metrics."
+            return "metrics_need_run"
         return ""
+
+    def metrics_note_params(self):
+        if self.metrics_note_key() == "metrics_size_mismatch":
+            return dict(mw=self.mask.shape[1], mh=self.mask.shape[0], iw=self.image.shape[1], ih=self.image.shape[0])
+        return {}
 
     def recompute_metrics(self):
         self.metrics = None
@@ -354,37 +365,39 @@ class App(ctk.CTk):
 
     def _render_original(self, w, h):
         if self.image is None:
-            return None, None, "Open an image to start"
+            return None, None, self.i18n.raw("panel_empty_image")
         v = self._view_for(self.image, w, h)
         rgb = overlay.render(self.image, v, w, h)
         if self.clicks:
             rgb = overlay.draw_clicks(rgb, self.clicks, v)
         hint = ""
         if self.model is not None and self.model.needs_clicks and not self.clicks:
-            hint = "Click on the tumour in the Original image, then run segmentation."
+            hint = self.i18n.raw("status_prompt_clicks")
         return rgb, v, hint
 
     def _render_gt(self, w, h):
         if self.mask is None:
-            return None, None, "No ground-truth mask"
+            return None, None, self.i18n.raw("panel_empty_mask")
         v = self._view_for(self.mask, w, h)
         m = overlay.render(self.mask * 255, v, w, h, interp_nearest=True)
         return np.dstack([m] * 3), v, ""
 
     def _render_pred(self, w, h):
         if self.image is None:
-            return None, None, "Run segmentation to see the result"
+            return None, None, self.i18n.raw("panel_empty_pred")
         v = self._view_for(self.image, w, h)
         rgb = overlay.render(self.image, v, w, h)
         gt = overlay.render(self.mask * 255, v, w, h, True) if (self.show_gt and self.mask_matches()) else None
         pr = overlay.render(self.pred * 255, v, w, h, True) if (self.show_pred and self.pred is not None) else None
         rgb = overlay.boundary_overlay(rgb, gt, pr, self.opacity)
-        return rgb, v, "" if self.pred is not None else "Run segmentation to see the result"
+        return rgb, v, "" if self.pred is not None else self.i18n.raw("panel_empty_pred")
 
     # ================================================================ events: top bar
-    def _on_direction(self):
-        self.direction = "ltr" if self.rtl else "rtl"
-        self.build_ui()
+    def _on_lang(self, value):
+        lang = "ar" if value == self.i18n.t("lang_ar") else "en"
+        if lang != self.i18n.lang:
+            self.i18n.set_lang(lang)
+            self.build_ui()
 
     # ================================================================ events: model
     def _on_select(self, name):
@@ -398,7 +411,7 @@ class App(ctk.CTk):
         if self.busy or e is None:
             return
         self._loading = True
-        self.set_status("Loading model…")
+        self.set_status("loading_model")
         self._start_busy()
 
         def work():
@@ -412,7 +425,7 @@ class App(ctk.CTk):
             self.model, self.model_entry, self.device = model, e, model.device
             self.pred, self.metrics, self.elapsed, self.clicks = None, None, None, []
             self._stop_busy()
-            self.set_status(f"Model loaded: {self.registry.display_name(e)}", "success")
+            self.set_status("status_model_loaded", "success", name=self.registry.display_name(e))
             self.refresh_all()
             self.after(700, self._prompt_next)
 
@@ -424,25 +437,25 @@ class App(ctk.CTk):
 
     def _prompt_next(self):
         if self.image is None:
-            self.set_status("Now open an image.")
+            self.set_status("status_prompt_image")
         elif self.model is not None and self.model.needs_clicks and not self.clicks:
-            self.set_status("Click on the tumour in the Original image, then run segmentation.")
+            self.set_status("status_prompt_clicks")
 
     # ================================================================ events: input
-    def _ask_file(self, title):
-        return filedialog.askopenfilename(parent=self, title=title, filetypes=IMAGE_TYPES)
+    def _ask_file(self, title_key):
+        return filedialog.askopenfilename(parent=self, title=self.i18n.raw(title_key), filetypes=IMAGE_TYPES)
 
     def on_open_image(self):
         if self.busy:
             return
-        path = self._ask_file("Open image")
+        path = self._ask_file("open_image")
         if not path:
             return
         img = load_image(path)
         self.image, self.image_name = img, os.path.basename(path)
         self.mask = self.mask_name = None          # a mask belongs to one image
         self.pred, self.metrics, self.elapsed, self.clicks = None, None, None, []
-        self.set_status(f"Image opened: {self.image_name}")
+        self.set_status("status_image_loaded", file=self.image_name)
         self.refresh_all()
         if self.model is not None and self.model.needs_clicks:
             self.after(400, self._prompt_next)
@@ -450,19 +463,17 @@ class App(ctk.CTk):
     def on_open_mask(self):
         if self.busy:
             return
-        path = self._ask_file("Open ground-truth mask")
+        path = self._ask_file("open_mask")
         if not path:
             return
         m = load_mask(path)
         self.mask, self.mask_name = m, os.path.basename(path)
         self.recompute_metrics()
-        self.set_status(f"Ground-truth mask opened: {self.mask_name}")
+        self.set_status("status_mask_loaded", file=self.mask_name)
         self.refresh_all()
         if self.image is not None and not self.mask_matches():
-            self.warn("Mask size does not match",
-                      f"The mask size ({m.shape[1]}×{m.shape[0]}) is different from the image size "
-                      f"({self.image.shape[1]}×{self.image.shape[0]}). The mask is shown, but metrics and the "
-                      f"ground-truth outline are turned off.")
+            self.warn("err_mask_size_title", "err_mask_size", mw=m.shape[1], mh=m.shape[0],
+                      iw=self.image.shape[1], ih=self.image.shape[0])
 
     def on_image_click(self, x, y):
         if self.image is None or self.model is None or not self.model.needs_clicks or self.busy:
@@ -490,13 +501,11 @@ class App(ctk.CTk):
         if self.busy:
             return
         if self.model is None:
-            return self.warn("No model loaded",
-                             "Please choose a model from the list and click Load model before running segmentation.")
+            return self.warn("err_no_model_title", "err_no_model")
         if self.image is None:
-            return self.warn("No image", "Please open an image before running segmentation.")
+            return self.warn("err_no_image_title", "err_no_image")
         if self.model.needs_clicks and not self.clicks:
-            return self.warn("No points clicked", "This model is semi-automatic. Click at least once on the tumour "
-                                                  "in the Original image, then run segmentation.")
+            return self.warn("err_no_clicks_title", "err_no_clicks")
         image, clicks, model, mask = self.image.copy(), list(self.clicks), self.model, self.mask
         self._start_busy()
 
@@ -510,7 +519,7 @@ class App(ctk.CTk):
         def done(res):
             self.pred, self.elapsed, self.metrics = res
             self._stop_busy()
-            self.set_status(f"Prediction finished in {self.elapsed:.2f} s", "success")
+            self.set_status("status_finished", "success", s=f"{self.elapsed:.2f}")
             self.refresh_all()
 
         def fail(err):
@@ -578,11 +587,11 @@ class App(ctk.CTk):
             log.error("callback failed:\n%s", traceback.format_exc())
         self.after(40, self._poll)
 
-    def warn(self, title, text):
+    def warn(self, title_key, key, **params):
         """Simple warning box. The designed error dialog comes in v0.23."""
-        self.set_status(text, "error")
-        messagebox.showwarning(title, text, parent=self)
+        self.set_status(key, "error", **params)
+        messagebox.showwarning(self.i18n.raw(title_key), self.i18n.raw(key, **params), parent=self)
 
     def show_exception(self, exc):
-        self.set_status("Something went wrong", "error")
-        messagebox.showerror("Something went wrong", f"{type(exc).__name__}: {exc}", parent=self)
+        self.set_status("err_title", "error")
+        messagebox.showerror(self.i18n.raw("err_title"), f"{type(exc).__name__}: {exc}", parent=self)

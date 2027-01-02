@@ -1,36 +1,37 @@
-# MVI Task 3 GUI · v0.17 — Zoom
+# MVI Task 3 GUI · v0.20 — Translate everything else
 
-**Stage 2 · results — Jamal (B)** · builds on [v0.16](../v0.16)
+**Stage 3 · Arabic and inclusivity — Ahmed (C)** · builds on [v0.19](../v0.19)
 
 ## What it adds
-- Zoom − / + buttons (50 % … 400 %) and the mouse wheel zoom all three panels together, centred.
-- Click mapping uses the same view, so Task 1 clicks still land on the right pixel when zoomed.
+- Arabic for every status message, error message, metric note, tooltip and panel hint.
+- Numbers, file names, model names and units stay left-to-right inside Arabic text.
+- Test: both languages have exactly the same keys and the same {placeholders}.
 
 ## How to use it
-- Zoom in, then click the tumour with GrowCut: the markers stay on the clicked pixel.
+- Switch to Arabic, then load a model, open files, Run, hover the (i) buttons, trigger a warning.
 
 ## Done when
-+/− buttons zoom the image panels, and Task 1 clicks still land on the right pixels when zoomed.
+Status messages, errors and tooltips also switch language; numbers, file names and px stay LTR.
 
 ## Known issues / not yet
-- Zoom keeps the image centred; there is no panning.
+- Arabic strings checked by Ahmed (native speaker), 30 Dec 2026.
 
-## Files changed since v0.16
-- changed: `gui/main_window.py`
-- changed: `gui/panels.py`
+## Files changed since v0.19
+- changed: `i18n/ar.json`
+- changed: `tests/test_i18n.py`
 
 ## Run
-From this folder (uses the shared virtual environment in `task3_gui\.venv`):
+From the repository folder:
 
 ```powershell
-cd "D:\MVI Project\task3_gui\v0.17"
-..\.venv\Scripts\python app.py
+python -m pip install -r requirements.txt
+python app.py
 ```
 
 Tests:
 
 ```powershell
-..\.venv\Scripts\python -m pytest -q
+python -m pytest -q
 ```
 
 ## Screenshot
