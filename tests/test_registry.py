@@ -32,7 +32,7 @@ def test_renaming_a_member_changes_display_name(tmp_path):
 
 
 def test_no_member_name_hardcoded_outside_config():
-    """Names may only live in config/team.json (CLAUDE.md rule)."""
+    """Names may only live in config/team.json (project rule)."""
     team = json.load(open(project_path("config", "team.json"), encoding="utf-8"))
     names = [m["name"] for m in team["members"]]
     files = [f for pat in ("*.py", "core/*.py", "gui/*.py", "models/*.py", "i18n/*.json", "config/models.json") for f in glob.glob(os.path.join(ROOT, pat))]

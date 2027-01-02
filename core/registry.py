@@ -23,6 +23,7 @@ class Member:
     name: str
     dataset: str
     modality: str
+    modality_ar: str = ""
 
 
 @dataclass
@@ -41,7 +42,8 @@ class ModelEntry:
 
 def load_team(path: str = None) -> dict:
     with open(path or project_path("config", "team.json"), encoding="utf-8") as f:
-        return {m["slot"]: Member(m["slot"], m["name"], m.get("dataset", ""), m.get("modality", ""))
+        return {m["slot"]: Member(m["slot"], m["name"], m.get("dataset", ""), m.get("modality", ""),
+                                  m.get("modality_ar", ""))
                 for m in json.load(f)["members"]}
 
 
@@ -73,9 +75,11 @@ class Registry:
         owner = m.name if m else e.owner
         return f"{owner} · Task {e.task} · {e.label} · {e.dataset}"
 
-    def modality(self, e: ModelEntry) -> str:
+    def modality(self, e: ModelEntry, lang: str = "en") -> str:
         m = self.member(e.owner)
-        return m.modality if m else ""
+        if m is None:
+            return ""
+        return (m.modality_ar if lang == "ar" else "") or m.modality
 
     def by_display_name(self, name: str) -> Optional[ModelEntry]:
         return next((e for e in self.entries if self.display_name(e) == name), None)

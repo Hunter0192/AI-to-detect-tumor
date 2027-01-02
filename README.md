@@ -1,36 +1,47 @@
-# MVI Task 3 GUI · v0.17 — Zoom
+# MVI Task 3 GUI · v0.19 — Language switch for buttons and labels
 
-**Stage 2 · results — Jamal (B)** · builds on [v0.16](../v0.16)
+**Stage 3 · Arabic and inclusivity — Ahmed (C)** · builds on [v0.18](../v0.18)
 
 ## What it adds
-- Zoom − / + buttons (50 % … 400 %) and the mouse wheel zoom all three panels together, centred.
-- Click mapping uses the same view, so Task 1 clicks still land on the right pixel when zoomed.
+- `i18n/en.json` + `i18n/ar.json` and `I18n.t("key")`; every button and label goes through `t()`.
+- English | العربية switch in the top bar (or `app.py --lang ar`). Arabic turns on the mirrored layout from v0.3, English turns it off. The DEV switch is removed.
+- The modality chip has an Arabic text too (`modality_ar` in `config/team.json`).
+- Missing Arabic keys fall back to English.
 
 ## How to use it
-- Zoom in, then click the tumour with GrowCut: the markers stay on the clicked pixel.
+- Click العربية, then English.
 
 ## Done when
-+/− buttons zoom the image panels, and Task 1 clicks still land on the right pixels when zoomed.
+The EN/AR switch changes every button and label, and mirrors the layout in Arabic.
 
 ## Known issues / not yet
-- Zoom keeps the image centred; there is no panning.
+- Status messages, error messages, tooltips and metric notes are still English in Arabic mode (v0.20).
+- Arabic strings checked by Ahmed (native speaker), 30 Dec 2026.
 
-## Files changed since v0.16
+## Files changed since v0.18
+- added: `i18n/`
+- changed: `app.py`
+- changed: `config/team.json`
+- changed: `core/i18n.py`
+- changed: `core/registry.py`
 - changed: `gui/main_window.py`
+- changed: `gui/metrics_panel.py`
 - changed: `gui/panels.py`
+- changed: `tests/test_i18n.py`
+- removed: `tools/`
 
 ## Run
-From this folder (uses the shared virtual environment in `task3_gui\.venv`):
+From the repository folder:
 
 ```powershell
-cd "D:\MVI Project\task3_gui\v0.17"
-..\.venv\Scripts\python app.py
+python -m pip install -r requirements.txt
+python app.py
 ```
 
 Tests:
 
 ```powershell
-..\.venv\Scripts\python -m pytest -q
+python -m pytest -q
 ```
 
 ## Screenshot
